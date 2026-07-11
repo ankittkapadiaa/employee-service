@@ -1,0 +1,17 @@
+services:
+  employee-db:
+    container_name: employee-db
+    image: postgres:14
+    environment:
+      POSTGRES_DB: employee_db
+      POSTGRES_USER: employee_user
+      POSTGRES_PASSWORD: employee_password
+      # POSTGRES_PORT: 5432
+      # POSTGRES_HOST: employee-db
+    ports:
+      - "5432:5432"
+    volumes:
+      - employee-db-data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+volumes:
+  employee-db-data:

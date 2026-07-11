@@ -1,0 +1,24 @@
+@Host=http://127.0.0.1:59476
+
+POST {{Host}}/api/employee HTTP/1.1
+Content-Type: application/json
+
+{
+  "firstName": "Shweta",
+  "lastName": "Jain",
+  "hireDate": "2017-01-01",
+  "birthDate": "1980-01-01",
+  "gender": "FEMALE"
+}
+
+### Get all employees
+GET {{Host}}/api/employee HTTP/1.1
+Content-Type: application/json
+
+### Get employee by ID
+GET {{Host}}/api/employee/3 HTTP/1.1
+Content-Type: application/json
+
+### Delete employee by ID
+DELETE {{Host}}/api/employee/10 HTTP/1.1
+Content-Type: application/json
