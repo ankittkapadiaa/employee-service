@@ -1,35 +1,62 @@
 package com.ankit.employee_service.service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.modelmapper.ModelMapper;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
 
 import com.ankit.employee_service.entity.Employee;
+import com.ankit.employee_service.model.DepartmentCreateResponse;
 import com.ankit.employee_service.model.EmployeeCreateRequest;
 import com.ankit.employee_service.model.EmployeeResponse;
+import com.ankit.employee_service.model.EmployeeWithDepartment;
 import com.ankit.employee_service.repository.EmployeeRepository;
 
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Validated
+@Slf4j
 public class EmployeeServiceImpl implements EmployeeService {
 
     private final EmployeeRepository employeeRepository;
 
     private final ModelMapper modelMapper;
 
-    public EmployeeServiceImpl(EmployeeRepository employeeRepository, ModelMapper modelMapper) {
+    private final WebClient webClient;
+
+    private final RestClient restClient;
+
+    private final RestTemplate restTemplate;
+
+    public EmployeeServiceImpl(EmployeeRepository employeeRepository, ModelMapper modelMapper, RestClient restClient,
+            WebClient webClient, RestTemplate restTemplate) {
         this.employeeRepository = employeeRepository;
         this.modelMapper = modelMapper;
+        this.restClient = restClient;
+        this.webClient = webClient;
+        this.restTemplate = restTemplate;
     }
 
     @Override
     public EmployeeResponse createEmployee(@Valid EmployeeCreateRequest employeeCreateRequest) {
         Employee empReq = modelMapper.map(employeeCreateRequest, Employee.class);
+        // FORCE the ID to be null so Hibernate knows it must perform an INSERT
+        empReq.setId(null);
+        System.out.println("Saving data");
         var savedEmployee = employeeRepository.save(empReq);
+        System.out.println("Employee saved");
         return modelMapper.map(savedEmployee, EmployeeResponse.class);
     }
 
@@ -52,6 +79,79 @@ public class EmployeeServiceImpl implements EmployeeService {
     public String deleteByEmployeeId(Long employeeId) {
         employeeRepository.deleteById(employeeId);
         return "Employee with id: " + employeeId + " deleted successfully.";
+    }
+
+    @Override
+    public List<EmployeeWithDepartment> getEmployeeWithDepartment() {
+        List<EmployeeWithDepartment> employeeList = employeeRepository.findAll().stream()
+                .map(e -> modelMapper.map(e, EmployeeWithDepartment.class))
+                .toList();
+        // Solution1
+        // setDepartmentInformationByIndividualCalls(employeeList);
+
+        // Solution 2
+
+        return getEmployeesByMakingBatchRequests(employeeList);
+
+    }
+
+    private List<EmployeeWithDepartment> getEmployeesByMakingBatchRequests(List<EmployeeWithDepartment> employeeList) {
+
+        log.info("Batch Call");
+        List<Long> departmentIds = employeeList.stream().map(emp -> emp.getDepartmentId()).toList();
+        @Nullable
+        List<DepartmentCreateResponse> departments = restClient.post()
+                .uri("http://localhost:8090/api/department/batch")
+                .body(departmentIds)
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<DepartmentCreateResponse>>() {
+
+                });
+        if (departments == null) {
+            departments = new ArrayList<>();
+        }
+        Map<Long, DepartmentCreateResponse> departmentMap = departments.stream()
+                .collect(Collectors.toMap(DepartmentCreateResponse::getDepartmentId, Function.identity()));
+
+        return employeeList.stream()
+                .map(emp -> {
+                    emp.setDepartmentCreateResponse(departmentMap.get(emp.getDepartmentId()));
+                    return emp;
+                }).toList();
+    }
+
+    private void setDepartmentInformationByIndividualCalls(List<EmployeeWithDepartment> employeeList) {
+        employeeList.stream().forEach(emp -> {
+            @Nullable
+            // DepartmentCreateResponse dpt = getDptUsingWebClient(emp);
+            // DepartmentCreateResponse dpt = getDptUsingRestClient(emp);
+            DepartmentCreateResponse dpt = getDptUsingRestTemplate(emp);
+            emp.setDepartmentCreateResponse(dpt);
+        });
+    }
+
+    private @Nullable DepartmentCreateResponse getDptUsingWebClient(EmployeeWithDepartment emp) {
+        return webClient.get()
+                .uri("http://localhost:8090/api/department/" + emp.getDepartmentId())
+                .retrieve()
+                .bodyToMono(DepartmentCreateResponse.class)
+                .block();
+    }
+
+    private @Nullable DepartmentCreateResponse getDptUsingRestClient(EmployeeWithDepartment emp) {
+        log.info("Rest Client call");
+        return restClient.get()
+                .uri("http://localhost:8090/api/department/" + emp.getDepartmentId())
+                .retrieve()
+                .body(DepartmentCreateResponse.class);
+
+    }
+
+    private @Nullable DepartmentCreateResponse getDptUsingRestTemplate(EmployeeWithDepartment emp) {
+        log.info("Rest Template call");
+        return restTemplate.getForObject("http://localhost:8090/api/department/" + emp.getDepartmentId(),
+                DepartmentCreateResponse.class);
+
     }
 
 }

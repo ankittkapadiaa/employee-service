@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ankit.employee_service.model.EmployeeCreateRequest;
 import com.ankit.employee_service.model.EmployeeResponse;
+import com.ankit.employee_service.model.EmployeeWithDepartment;
 import com.ankit.employee_service.service.EmployeeService;
 
 import jakarta.validation.Valid;
@@ -48,6 +49,11 @@ public class EmployeeController {
     @DeleteMapping("{employeeId}")
     public String deleteByEmployeeId(@PathVariable(value = "employeeId") Long employeeId) {
         return employeeService.deleteByEmployeeId(employeeId);
+    }
+
+    @GetMapping("with-department")
+    public List<EmployeeWithDepartment> getEmployeeWithDepartments() {
+        return employeeService.getEmployeeWithDepartment();
     }
 
 }

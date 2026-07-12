@@ -1,14 +1,16 @@
-@Host=http://127.0.0.1:59476
+@KubeHost=http://127.0.0.1:59476
+@Host=http://127.0.0.1:8088
 
 POST {{Host}}/api/employee HTTP/1.1
 Content-Type: application/json
 
 {
-  "firstName": "Shweta",
-  "lastName": "Jain",
+  "firstName": "Ankit",
+  "lastName": "Kapadia",
   "hireDate": "2017-01-01",
   "birthDate": "1980-01-01",
-  "gender": "FEMALE"
+  "gender": "MALE",
+  "departmentId": 1
 }
 
 ### Get all employees
@@ -20,5 +22,9 @@ GET {{Host}}/api/employee/3 HTTP/1.1
 Content-Type: application/json
 
 ### Delete employee by ID
-DELETE {{Host}}/api/employee/10 HTTP/1.1
+DELETE {{Host}}/api/employee/3 HTTP/1.1
+Content-Type: application/json
+
+###
+GET {{Host}}/api/employee/with-department HTTP/1.1
 Content-Type: application/json

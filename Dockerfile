@@ -8,7 +8,7 @@ WORKDIR /app
 COPY target/employee-service-*.jar employee-service.jar
 
 # Expose the port the application runs on
-EXPOSE 8090
+EXPOSE 8088
 
 # Command to run the application
 ENTRYPOINT ["java", "-jar", "employee-service.jar"]

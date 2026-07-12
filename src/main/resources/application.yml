@@ -3,8 +3,8 @@ spring:
         name: employee-service
     datasource:
         url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:employee_db}
-        username: ${POSTGRES_USER}
-        password: ${POSTGRES_PASSWORD}
+        username: ${POSTGRES_USER:employee_user}
+        password: ${POSTGRES_PASSWORD:employee_password}
         driver-class-name: org.postgresql.Driver
     jpa:
         hibernate:
