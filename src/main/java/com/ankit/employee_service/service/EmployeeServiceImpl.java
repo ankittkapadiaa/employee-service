@@ -8,6 +8,8 @@ import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -24,28 +26,34 @@ import com.ankit.employee_service.repository.EmployeeRepository;
 
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.reactive.function.client.WebClient.Builder;
 
 @Service
 @Validated
 @Slf4j
 public class EmployeeServiceImpl implements EmployeeService {
 
+    private final WebClient webClient;
+
     private final EmployeeRepository employeeRepository;
 
     private final ModelMapper modelMapper;
-
-    private final WebClient webClient;
 
     private final RestClient restClient;
 
     private final RestTemplate restTemplate;
 
-    public EmployeeServiceImpl(EmployeeRepository employeeRepository, ModelMapper modelMapper, RestClient restClient,
-            WebClient webClient, RestTemplate restTemplate) {
+    @Value("${deployment-service-host-url}")
+    private String deploymentServiceHostUrl;
+
+    public EmployeeServiceImpl(EmployeeRepository employeeRepository, ModelMapper modelMapper,
+            @Qualifier("loadBalancedRestClientBuilder") RestClient.Builder restClientBuilder,
+            @Qualifier("loadBalancedWebClientBuilder") WebClient.Builder webClientBuilder,
+            RestTemplate restTemplate) {
         this.employeeRepository = employeeRepository;
         this.modelMapper = modelMapper;
-        this.restClient = restClient;
-        this.webClient = webClient;
+        this.restClient = restClientBuilder.baseUrl("http://DEPARTMENT-SERVICE").build();
+        this.webClient = webClientBuilder.build();
         this.restTemplate = restTemplate;
     }
 
@@ -87,11 +95,11 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .map(e -> modelMapper.map(e, EmployeeWithDepartment.class))
                 .toList();
         // Solution1
-        // setDepartmentInformationByIndividualCalls(employeeList);
-
+        setDepartmentInformationByIndividualCalls(employeeList);
+        return employeeList;
         // Solution 2
 
-        return getEmployeesByMakingBatchRequests(employeeList);
+        // return getEmployeesByMakingBatchRequests(employeeList);
 
     }
 
@@ -101,7 +109,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         List<Long> departmentIds = employeeList.stream().map(emp -> emp.getDepartmentId()).toList();
         @Nullable
         List<DepartmentCreateResponse> departments = restClient.post()
-                .uri("http://localhost:8090/api/department/batch")
+                .uri(deploymentServiceHostUrl + "/api/department/batch")
                 .body(departmentIds)
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<DepartmentCreateResponse>>() {
@@ -123,16 +131,16 @@ public class EmployeeServiceImpl implements EmployeeService {
     private void setDepartmentInformationByIndividualCalls(List<EmployeeWithDepartment> employeeList) {
         employeeList.stream().forEach(emp -> {
             @Nullable
-            // DepartmentCreateResponse dpt = getDptUsingWebClient(emp);
+            DepartmentCreateResponse dpt = getDptUsingWebClient(emp);
             // DepartmentCreateResponse dpt = getDptUsingRestClient(emp);
-            DepartmentCreateResponse dpt = getDptUsingRestTemplate(emp);
+            // DepartmentCreateResponse dpt = getDptUsingRestTemplate(emp);
             emp.setDepartmentCreateResponse(dpt);
         });
     }
 
     private @Nullable DepartmentCreateResponse getDptUsingWebClient(EmployeeWithDepartment emp) {
         return webClient.get()
-                .uri("http://localhost:8090/api/department/" + emp.getDepartmentId())
+                .uri(deploymentServiceHostUrl + "/api/department/" + emp.getDepartmentId())
                 .retrieve()
                 .bodyToMono(DepartmentCreateResponse.class)
                 .block();
@@ -141,7 +149,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     private @Nullable DepartmentCreateResponse getDptUsingRestClient(EmployeeWithDepartment emp) {
         log.info("Rest Client call");
         return restClient.get()
-                .uri("http://localhost:8090/api/department/" + emp.getDepartmentId())
+                .uri(deploymentServiceHostUrl + "/api/department/" + emp.getDepartmentId())
                 .retrieve()
                 .body(DepartmentCreateResponse.class);
 
@@ -149,7 +157,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     private @Nullable DepartmentCreateResponse getDptUsingRestTemplate(EmployeeWithDepartment emp) {
         log.info("Rest Template call");
-        return restTemplate.getForObject("http://localhost:8090/api/department/" + emp.getDepartmentId(),
+        return restTemplate.getForObject(deploymentServiceHostUrl + "/api/department/" + emp.getDepartmentId(),
                 DepartmentCreateResponse.class);
 
     }
